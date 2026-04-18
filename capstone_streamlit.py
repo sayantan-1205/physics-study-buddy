@@ -2,18 +2,12 @@
 import uuid
 import streamlit as st
 
-# ─────────────────────────────────────────
-#  Page configuration
-# ─────────────────────────────────────────
 st.set_page_config(
     page_title="Physics Study Buddy",
     page_icon="P",
     layout="wide",
 )
 
-# ─────────────────────────────────────────
-#  Load agent (cached — loads once)
-# ─────────────────────────────────────────
 @st.cache_resource
 def load_agent():
     from agent import app, embedder, collection
@@ -21,9 +15,6 @@ def load_agent():
 
 agent_app, embedder, collection = load_agent()
 
-# ─────────────────────────────────────────
-#  Session state init
-# ─────────────────────────────────────────
 if "messages" not in st.session_state:
     st.session_state.messages = []
 if "thread_id" not in st.session_state:
@@ -31,9 +22,6 @@ if "thread_id" not in st.session_state:
 if "user_name" not in st.session_state:
     st.session_state.user_name = None
 
-# ─────────────────────────────────────────
-#  Custom CSS
-# ─────────────────────────────────────────
 st.markdown("""
 <style>
     .main-header {
@@ -68,9 +56,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ─────────────────────────────────────────
-#  SIDEBAR
-# ─────────────────────────────────────────
 with st.sidebar:
     st.markdown("## Physics Study Buddy")
     st.markdown("An **Agentic AI** assistant for B.Tech Physics students. Ask me anything — concepts, formulas, derivations, or problems!")
@@ -103,20 +88,15 @@ with st.sidebar:
     st.markdown("---")
     st.caption(f"Session ID: `{st.session_state.thread_id[:8]}...`")
 
-# ─────────────────────────────────────────
-#  MAIN AREA
-# ─────────────────────────────────────────
 st.markdown('<div class="main-header"> Physics Study Buddy</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-header">Your 24/7 AI-powered B.Tech Physics Assistant</div>', unsafe_allow_html=True)
 
-# Welcome box
 if not st.session_state.messages:
     st.info(
         "👋 **Hello! I'm your Physics Study Buddy.**\n\n"
         "Ask me anything about physics — whether it's a concept explanation, a formula derivation, or help with a problem. I'm here to assist you on your physics journey!"
     )
 
-# Display chat history
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"], avatar="🎓" if msg["role"] == "user" else "⚛️"):
         st.markdown(msg["content"])
@@ -124,18 +104,15 @@ for msg in st.session_state.messages:
             src_html = " ".join([f'<span class="source-tag">📌 {s}</span>' for s in msg["sources"]])
             st.markdown(f"**Sources:** {src_html}", unsafe_allow_html=True)
 
-# ─────────────────────────────────────────
-#  CHAT INPUT
-# ─────────────────────────────────────────
 user_input = st.chat_input("Ask a question or type a math expression...")
 
 if user_input:
-    # Show user message
+    
     with st.chat_message("user", avatar="🎓"):
         st.markdown(user_input)
     st.session_state.messages.append({"role": "user", "content": user_input})
 
-    # Build state with existing history
+    
     from agent import PhysicsState
     from langchain_core.messages import HumanMessage
 
@@ -168,13 +145,13 @@ if user_input:
         faithfulness = result.get("faithfulness", 1.0)
         route = result.get("route", "")
 
-        # Remember user name
+        
         if result.get("user_name"):
             st.session_state.user_name = result["user_name"]
 
         st.markdown(answer)
 
-        # Metadata row
+       
         col1, col2 = st.columns([3, 1])
         with col1:
             if sources:
