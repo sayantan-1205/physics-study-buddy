@@ -16,19 +16,12 @@ load_dotenv()
 
 import chromadb
 
-# ─────────────────────────────────────────
-#  LLM  (Groq — free tier)
-# ─────────────────────────────────────────
+
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
 llm = ChatGroq(model="llama-3.1-8b-instant", api_key=GROQ_API_KEY, temperature=0.2)
-# ─────────────────────────────────────────
-#  EMBEDDER
-# ─────────────────────────────────────────
+
 embedder = SentenceTransformer("all-MiniLM-L6-v2")
 
-# ─────────────────────────────────────────
-#  KNOWLEDGE BASE  (12 physics documents)
-# ─────────────────────────────────────────
 DOCUMENTS = [
     {
         "id": "doc_001",
@@ -214,9 +207,6 @@ DOCUMENTS = [
     },
 ]
 
-# ─────────────────────────────────────────
-#  BUILD CHROMADB
-# ─────────────────────────────────────────
 chroma_client = chromadb.Client()
 collection = chroma_client.create_collection("physics_kb")
 
@@ -229,34 +219,27 @@ collection.add(
 print(f"✅ Knowledge base ready — {len(DOCUMENTS)} documents loaded.")
 
 
-# ─────────────────────────────────────────
-#  STATE
-# ─────────────────────────────────────────
 class PhysicsState(TypedDict):
     question: str
-    messages: List[dict]          # conversation history
-    route: str                    # "retrieve" | "tool" | "memory_only"
-    retrieved: str                # retrieved KB context
-    sources: List[str]            # topic names from retrieval
-    tool_result: str              # result from tool node
-    answer: str                   # final answer
-    faithfulness: float           # 0.0 – 1.0
-    eval_retries: int             # retry counter (max 2)
-    user_name: Optional[str]      # remembered from conversation
+    messages: List[dict]         
+    route: str                    
+    retrieved: str               
+    sources: List[str]           
+    tool_result: str           
+    answer: str               
+    faithfulness: float         
+    eval_retries: int            
+    user_name: Optional[str]    
 
-
-# ─────────────────────────────────────────
-#  TOOL — Calculator + DateTime
-# ─────────────────────────────────────────
 def physics_tool(expression: str) -> str:
     """Safe physics calculator. Returns result as string, never raises."""
     try:
         expr = expression.strip().lower()
-        # datetime queries
+   
         if any(kw in expr for kw in ["date", "time", "today", "now"]):
             now = datetime.datetime.now()
             return f"Current date and time: {now.strftime('%A, %d %B %Y, %H:%M:%S')}"
-        # math evaluation — safe subset
+      
         safe_names = {k: getattr(math, k) for k in dir(math) if not k.startswith("_")}
         safe_names.update({"abs": abs, "round": round, "pow": pow})
         result = eval(expression, {"__builtins__": {}}, safe_names)
@@ -265,9 +248,6 @@ def physics_tool(expression: str) -> str:
         return f"Calculator error: {str(e)}. Please rephrase the expression."
 
 
-# ─────────────────────────────────────────
-#  NODES
-# ─────────────────────────────────────────
 
 def memory_node(state: PhysicsState) -> PhysicsState:
     """Append question to history; extract user name; apply sliding window."""
@@ -405,9 +385,6 @@ def save_node(state: PhysicsState) -> PhysicsState:
     return {**state, "messages": msgs}
 
 
-# ─────────────────────────────────────────
-#  CONDITIONAL EDGE FUNCTIONS
-# ─────────────────────────────────────────
 def route_decision(state: PhysicsState) -> str:
     r = state.get("route", "retrieve")
     if r == "tool":
@@ -421,13 +398,9 @@ def eval_decision(state: PhysicsState) -> str:
     score = state.get("faithfulness", 1.0)
     retries = state.get("eval_retries", 0)
     if score < 0.7 and retries < 2:
-        return "answer"   # retry
+        return "answer"   
     return "save"
 
-
-# ─────────────────────────────────────────
-#  GRAPH ASSEMBLY
-# ─────────────────────────────────────────
 def build_graph():
     graph = StateGraph(PhysicsState)
 
@@ -464,10 +437,6 @@ def build_graph():
 
 app = build_graph()
 
-
-# ─────────────────────────────────────────
-#  HELPER FUNCTION
-# ─────────────────────────────────────────
 def ask(question: str, thread_id: str = "default") -> dict:
     """Invoke the agent and return the full state."""
     config = {"configurable": {"thread_id": thread_id}}
